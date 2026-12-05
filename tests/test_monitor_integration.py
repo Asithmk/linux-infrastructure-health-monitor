@@ -1,6 +1,8 @@
 """Integration tests for monitoring and JSON reporting."""
 
 import json
+
+import pytest
 from unittest.mock import patch
 
 from src.monitor import run_monitoring
@@ -54,3 +56,17 @@ def test_run_monitoring_creates_output_directory(
     assert output_dir.exists()
     assert output_dir.is_dir()
     assert result["report_path"].endswith(".json")
+
+
+@patch("src.monitor.collect_system_metrics")
+def test_run_monitoring_propagates_system_collection_failure(
+    mock_system,
+    tmp_path,
+):
+    """Monitoring should propagate system collection failures."""
+    mock_system.side_effect = OSError("System metrics unavailable")
+
+    with pytest.raises(OSError, match="System metrics unavailable"):
+        run_monitoring(output_dir=str(tmp_path))
+
+    assert list(tmp_path.glob("*.json")) == []

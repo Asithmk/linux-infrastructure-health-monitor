@@ -175,3 +175,59 @@ def test_custom_thresholds_are_used(mock_system):
 
     assert report["overall_status"] == "WARNING"
     assert report["metrics"][0]["status"] == "WARNING"
+
+
+@patch("src.monitor.collect_system_metrics")
+def test_high_cpu_usage_produces_warning(mock_system):
+    """CPU usage at the warning threshold should produce a warning."""
+    mock_system.return_value = {
+        **HEALTHY_SYSTEM,
+        "cpu_percent": 70.0,
+    }
+
+    report = collect_health_report()
+
+    assert report["overall_status"] == "WARNING"
+    assert report["metrics"][0]["status"] == "WARNING"
+
+
+@patch("src.monitor.collect_system_metrics")
+def test_cpu_usage_at_critical_threshold_produces_critical(mock_system):
+    """CPU usage at the critical threshold should produce a critical status."""
+    mock_system.return_value = {
+        **HEALTHY_SYSTEM,
+        "cpu_percent": 90.0,
+    }
+
+    report = collect_health_report()
+
+    assert report["overall_status"] == "CRITICAL"
+    assert report["metrics"][0]["status"] == "CRITICAL"
+
+
+@patch("src.monitor.collect_system_metrics")
+def test_critical_memory_usage_produces_critical(mock_system):
+    """Memory usage at 90% should produce a critical status."""
+    mock_system.return_value = {
+        **HEALTHY_SYSTEM,
+        "memory": {"percent": 90.0},
+    }
+
+    report = collect_health_report()
+
+    assert report["overall_status"] == "CRITICAL"
+    assert report["metrics"][1]["status"] == "CRITICAL"
+
+
+@patch("src.monitor.collect_system_metrics")
+def test_critical_disk_usage_produces_critical(mock_system):
+    """Disk usage at 95% should produce a critical status."""
+    mock_system.return_value = {
+        **HEALTHY_SYSTEM,
+        "disk": {"percent": 95.0},
+    }
+
+    report = collect_health_report()
+
+    assert report["overall_status"] == "CRITICAL"
+    assert report["metrics"][2]["status"] == "CRITICAL"
