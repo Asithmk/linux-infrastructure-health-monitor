@@ -113,3 +113,120 @@ def test_load_config_with_missing_disk_path(tmp_path):
 
     with pytest.raises(ValueError, match="disk_path"):
         load_config(str(config_file))
+
+
+def write_config(tmp_path, config):
+    """Write a configuration dictionary to a temporary YAML file."""
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text(
+        yaml.safe_dump(config),
+        encoding="utf-8",
+    )
+    return config_file
+
+
+@pytest.mark.parametrize("port", [0, 65536, -1, True])
+def test_load_config_with_invalid_network_port(tmp_path, port):
+    """Invalid TCP ports should be rejected."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["monitoring"]["network_targets"][0]["port"] = port
+
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="port"):
+        load_config(str(config_file))
+
+
+@pytest.mark.parametrize("host", ["", "   ", None, 123])
+def test_load_config_with_invalid_network_host(tmp_path, host):
+    """Network targets must have a valid non-empty host string."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["monitoring"]["network_targets"][0]["host"] = host
+
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="host"):
+        load_config(str(config_file))
+
+
+@pytest.mark.parametrize("timeout", [0, -1, True, "3"])
+def test_load_config_with_invalid_network_timeout(tmp_path, timeout):
+    """Network timeouts must be positive numeric values."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["monitoring"]["network_targets"][0]["timeout"] = timeout
+
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="timeout"):
+        load_config(str(config_file))
+
+
+@pytest.mark.parametrize("value", [-1, 101, True])
+def test_load_config_with_invalid_threshold_value(tmp_path, value):
+    """Threshold values must be numeric percentages from 0 to 100."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["thresholds"]["cpu_percent"]["warning"] = value
+
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="threshold"):
+        load_config(str(config_file))
+
+
+def test_load_config_with_warning_above_critical(tmp_path):
+    """Warning thresholds must be lower than critical thresholds."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["thresholds"]["cpu_percent"] = {
+        "warning": 95,
+        "critical": 90,
+    }
+
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="lower than"):
+        load_config(str(config_file))
+
+
+def test_load_config_with_missing_metric_threshold(tmp_path):
+    """All required infrastructure metrics must have thresholds."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    del config["thresholds"]["disk_percent"]
+
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="Thresholds must define"):
+        load_config(str(config_file))
+
+
+def test_load_config_with_missing_warning_threshold(tmp_path):
+    """Each metric must define both warning and critical thresholds."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    del config["thresholds"]["cpu_percent"]["warning"]
+
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="warning and critical"):
+        load_config(str(config_file))
+
+
+def test_load_config_with_invalid_network_target_type(tmp_path):
+    """Each network target must be a mapping."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["monitoring"]["network_targets"] = ["example.com"]
+
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="must be a mapping"):
+        load_config(str(config_file))
+
+
+@pytest.mark.parametrize("timeout", [float("nan"), float("inf"), float("-inf")])
+def test_load_config_with_non_finite_timeout(tmp_path, timeout):
+    """Network timeouts must be finite numbers."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["monitoring"]["network_targets"][0]["timeout"] = timeout
+
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="timeout"):
+        load_config(str(config_file))

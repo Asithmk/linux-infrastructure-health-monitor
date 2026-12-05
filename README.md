@@ -124,7 +124,7 @@ Run the complete test suite:
 python -m pytest -v
 ```
 
-Current test suite: **63 passing tests**.
+Current test suite: **85 passing tests**.
 
 ## Continuous Integration
 
