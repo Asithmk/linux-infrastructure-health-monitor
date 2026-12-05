@@ -6,3 +6,8 @@ __pycache__/
 .env
 logs/*.log
 reports/*.json
+
+# Test coverage artifacts
+.coverage
+.coverage.*
+htmlcov/

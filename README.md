@@ -123,8 +123,11 @@ Run the complete test suite:
 ```bash
 python -m pytest -v
 ```
+Current test suite: **109 passing tests with 100% code coverage**.
 
-Current test suite: **95 passing tests**.
+The test suite includes unit and integration tests covering all Python modules under `src/`.
+
+GitHub Actions enforces a minimum test coverage threshold of 90% using pytest-cov.
 
 ## Continuous Integration
 

@@ -75,3 +75,17 @@ def test_cli_handles_monitoring_failure(mock_monitor, monkeypatch, capsys):
 
     assert exit_code == 1
     assert "Monitoring failed: Invalid configuration" in output
+
+
+def test_module_entry_point_invokes_cli():
+    """The module entry point should invoke the CLI and exit."""
+    import runpy
+
+    import pytest
+
+    with patch("src.cli.main", return_value=0) as mock_main:
+        with pytest.raises(SystemExit) as exit_info:
+            runpy.run_module("src", run_name="__main__")
+
+    assert exit_info.value.code == 0
+    mock_main.assert_called_once_with()

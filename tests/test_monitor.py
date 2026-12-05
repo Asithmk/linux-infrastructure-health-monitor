@@ -231,3 +231,26 @@ def test_critical_disk_usage_produces_critical(mock_system):
 
     assert report["overall_status"] == "CRITICAL"
     assert report["metrics"][2]["status"] == "CRITICAL"
+
+
+@patch("src.monitor.logger.exception")
+@patch("src.monitor.configure_logger")
+@patch("src.config_loader.load_config")
+def test_config_loading_failure_is_logged_and_propagated(
+    mock_load_config,
+    mock_configure_logger,
+    mock_log_exception,
+):
+    """Configuration failures should be logged and re-raised."""
+    import pytest
+
+    mock_load_config.side_effect = ValueError("Invalid configuration")
+
+    with pytest.raises(ValueError, match="Invalid configuration"):
+        from src.monitor import run_monitoring_from_config
+        run_monitoring_from_config()
+
+    mock_configure_logger.assert_called_once_with()
+    mock_log_exception.assert_called_once_with(
+        "Failed to load monitoring configuration."
+    )

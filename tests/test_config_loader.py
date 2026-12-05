@@ -230,3 +230,64 @@ def test_load_config_with_non_finite_timeout(tmp_path, timeout):
 
     with pytest.raises(ValueError, match="timeout"):
         load_config(str(config_file))
+
+
+def test_load_config_with_non_mapping_threshold_settings(tmp_path):
+    """Each metric's threshold settings must be a mapping."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["thresholds"]["cpu_percent"] = "invalid"
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="must be a mapping"):
+        load_config(str(config_file))
+
+
+def test_load_config_with_non_mapping_root(tmp_path):
+    """The YAML root must be a mapping."""
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text("- item\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="YAML mapping"):
+        load_config(str(config_file))
+
+
+@pytest.mark.parametrize("disk_path", ["", "   ", None, 123])
+def test_load_config_with_invalid_disk_path(tmp_path, disk_path):
+    """The disk path must be a non-empty string."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["monitoring"]["disk_path"] = disk_path
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="disk_path"):
+        load_config(str(config_file))
+
+
+def test_load_config_with_non_list_network_targets(tmp_path):
+    """Network targets must be provided as a list."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["monitoring"]["network_targets"] = "example.com"
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="network_targets.*must be a list"):
+        load_config(str(config_file))
+
+
+def test_load_config_with_non_list_process_names(tmp_path):
+    """Process names must be provided as a list."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["monitoring"]["process_names"] = "python"
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="process_names.*must be a list"):
+        load_config(str(config_file))
+
+
+@pytest.mark.parametrize("process_name", ["", "   ", None, 123])
+def test_load_config_with_invalid_process_names(tmp_path, process_name):
+    """Process names must contain non-empty strings."""
+    config = yaml.safe_load(yaml.safe_dump(VALID_CONFIG))
+    config["monitoring"]["process_names"] = [process_name]
+    config_file = write_config(tmp_path, config)
+
+    with pytest.raises(ValueError, match="non-empty strings"):
+        load_config(str(config_file))
