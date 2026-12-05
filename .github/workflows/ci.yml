@@ -31,3 +31,32 @@ jobs:
             --cov=src \
             --cov-report=term-missing \
             --cov-fail-under=90
+
+      - name: Run Linux application smoke test
+        run: |
+          python -m src --output-dir "$RUNNER_TEMP/monitor-smoke-reports"
+
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          output_dir = Path(os.environ["RUNNER_TEMP"]) / "monitor-smoke-reports"
+          reports = list(output_dir.glob("health_report_*.json"))
+
+          assert reports, "No health report was generated."
+
+          report = json.loads(reports[0].read_text(encoding="utf-8"))
+
+          assert report["system"]["platform"] == "Linux"
+          assert isinstance(report["system"]["cpu_percent"], (int, float))
+          assert isinstance(report["system"]["memory"]["percent"], (int, float))
+          assert isinstance(report["system"]["disk"]["percent"], (int, float))
+          assert isinstance(report["network"], list)
+          assert isinstance(report["processes"], list)
+
+          print("Linux application smoke test passed.")
+          print("Platform:", report["system"]["platform"])
+          print("Overall status:", report["overall_status"])
+          print("JSON report:", reports[0])
+          PY
