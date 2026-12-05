@@ -2,6 +2,7 @@
 
 import argparse
 
+from src.logger import configure_logger
 from src.monitor import run_monitoring_from_config
 
 
@@ -26,12 +27,15 @@ def main() -> int:
 
     args = parser.parse_args()
 
+    logger = configure_logger()
+
     try:
         result = run_monitoring_from_config(
             config_path=args.config,
             output_dir=args.output_dir,
         )
     except (OSError, ValueError) as error:
+        logger.exception("Monitoring command failed.")
         print(f"Monitoring failed: {error}")
         return 1
 

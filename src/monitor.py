@@ -1,14 +1,19 @@
 """Central infrastructure health-monitoring engine."""
 
+import logging
 from datetime import datetime, timezone
 
 from src.health_evaluator import (
     DEFAULT_THRESHOLDS,
     evaluate_metric,
 )
+from src.logger import configure_logger
 from src.network_checks import check_tcp_connectivity
 from src.service_monitor import check_process_running
 from src.system_checks import collect_system_metrics
+
+
+logger = logging.getLogger("infrastructure_monitor")
 
 
 def collect_health_report(
@@ -17,12 +22,13 @@ def collect_health_report(
     process_names: list[str] | None = None,
     thresholds: dict | None = None,
 ) -> dict:
-    """
-    Collect infrastructure metrics and evaluate overall health.
-    """
+    """Collect infrastructure metrics and evaluate overall health."""
+
     network_targets = network_targets or []
     process_names = process_names or []
-    thresholds = thresholds or DEFAULT_THRESHOLDS
+
+    if thresholds is None:
+        thresholds = DEFAULT_THRESHOLDS
 
     system_metrics = collect_system_metrics(disk_path=disk_path)
 
@@ -92,36 +98,57 @@ def run_monitoring(
 
     Returns the report together with the saved report path.
     """
+    configure_logger()
+
     from src.reporting import save_health_report
 
-    report = collect_health_report(
-        disk_path=disk_path,
-        network_targets=network_targets,
-        process_names=process_names,
-        thresholds=thresholds,
-    )
+    logger.info("Infrastructure monitoring started.")
 
-    report_path = save_health_report(
-        report,
-        output_dir=output_dir,
-    )
+    try:
+        report = collect_health_report(
+            disk_path=disk_path,
+            network_targets=network_targets,
+            process_names=process_names,
+            thresholds=thresholds,
+        )
 
-    return {
-        "report": report,
-        "report_path": str(report_path),
-    }
+        report_path = save_health_report(
+            report,
+            output_dir=output_dir,
+        )
+
+        logger.info(
+            "Monitoring completed. Overall status: %s",
+            report["overall_status"],
+        )
+        logger.info("Health report saved to: %s", report_path)
+
+        return {
+            "report": report,
+            "report_path": str(report_path),
+        }
+
+    except Exception:
+        logger.exception("Infrastructure monitoring failed.")
+        raise
 
 
 def run_monitoring_from_config(
     config_path: str = "config/config.yaml",
     output_dir: str = "reports",
 ) -> dict:
-    """
-    Run infrastructure monitoring using a YAML configuration file.
-    """
+    """Run infrastructure monitoring using a YAML configuration file."""
+
     from src.config_loader import load_config
 
-    config = load_config(config_path)
+    configure_logger()
+
+    try:
+        config = load_config(config_path)
+    except Exception:
+        logger.exception("Failed to load monitoring configuration.")
+        raise
+
     monitoring = config["monitoring"]
 
     return run_monitoring(
